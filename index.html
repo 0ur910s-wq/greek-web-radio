@@ -217,6 +217,13 @@
                     <i class="fa-regular fa-copy"></i>
                     <span>Αντιγραφή Τίτλου</span>
                 </button>
+                <button id="lyricsBtn" onclick="toggleLyrics()" class="w-full mt-2.5 py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-600/20 transition-all">
+                    <i class="fa-solid fa-align-left"></i>
+                    <span>Στίχοι</span>
+                </button>
+                <div id="lyricsPanel" class="hidden mt-3 text-left max-h-72 overflow-y-auto rounded-xl bg-white/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4">
+                    <p id="lyricsText" class="text-sm leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-line"></p>
+                </div>
             </div>
         </div>
 
@@ -734,6 +741,7 @@
                 return;
             }
 
+            if (cleanText !== currentSongTitle) { resetLyrics(); }
             currentSongTitle = cleanText;
             miniSongLabel.textContent = cleanText;
             expSongTitle.textContent = cleanText;
@@ -764,6 +772,55 @@
                     album: 'GR Radio Live',
                     artwork: [{ src: currentStation.logo, sizes: '120x120', type: 'image/png' }]
                 });
+            }
+        }
+
+
+        // --- ΣΤΙΧΟΙ ΤΡΑΓΟΥΔΙΟΥ (LRCLIB) ---
+        let lyricsOpen = false;
+        let lyricsForTrack = '';
+        function resetLyrics() {
+            lyricsForTrack = '';
+            const panel = document.getElementById('lyricsPanel');
+            const text = document.getElementById('lyricsText');
+            if (panel) panel.classList.add('hidden');
+            if (text) text.textContent = '';
+            lyricsOpen = false;
+        }
+        async function toggleLyrics() {
+            const panel = document.getElementById('lyricsPanel');
+            const text = document.getElementById('lyricsText');
+            if (!panel || !text || !currentSongTitle) return;
+            if (lyricsOpen) { panel.classList.add('hidden'); lyricsOpen = false; return; }
+            panel.classList.remove('hidden'); lyricsOpen = true;
+            if (lyricsForTrack === currentSongTitle && text.textContent) return;
+            text.textContent = 'Αναζήτηση στίχων…';
+            const track = currentSongTitle;
+            const parts = track.split(/\s+-\s+/);
+            const artist = parts.length > 1 ? parts[0].trim() : '';
+            const title = (parts.length > 1 ? parts.slice(1).join(' - ') : track).replace(/\(.*?\)|\[.*?\]/g, '').trim();
+            try {
+                let lyrics = '';
+                const searchUrl = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(title) + (artist ? '&artist_name=' + encodeURIComponent(artist) : '');
+                let res = await fetch(searchUrl, { headers: { 'Lrclib-Client': 'greek-web-radio' } });
+                if (res.ok) {
+                    const results = await res.json();
+                    const hit = (results || []).find(r => r.plainLyrics);
+                    if (hit) lyrics = hit.plainLyrics;
+                }
+                if (!lyrics) {
+                    res = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent((artist + ' ' + title).trim()), { headers: { 'Lrclib-Client': 'greek-web-radio' } });
+                    if (res.ok) {
+                        const results = await res.json();
+                        const hit = (results || []).find(r => r.plainLyrics);
+                        if (hit) lyrics = hit.plainLyrics;
+                    }
+                }
+                if (track !== currentSongTitle) return;
+                lyricsForTrack = track;
+                text.textContent = lyrics || 'Δεν βρέθηκαν στίχοι για αυτό το τραγούδι.';
+            } catch (e) {
+                if (track === currentSongTitle) text.textContent = 'Δεν βρέθηκαν στίχοι για αυτό το τραγούδι.';
             }
         }
 
