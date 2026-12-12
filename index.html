@@ -640,9 +640,15 @@
         // Ανάκτηση & αυτόματη ενημέρωση ζωντανών URLs από το Radio-Browser API
         async function fetchExtraGreekStations() {
             try {
-                const res = await fetch('https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=500&order=clickcount&reverse=true&hidebroken=true');
-                if (!res.ok) return;
-                const data = await res.json();
+                const [resGR, resCY] = await Promise.all([
+                    fetch('https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/GR?limit=500&order=clickcount&reverse=true&hidebroken=true'),
+                    fetch('https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/CY?limit=200&order=clickcount&reverse=true&hidebroken=true')
+                ]);
+                if (!resGR.ok) return;
+                const dataGR = await resGR.json();
+                let dataCY = [];
+                try { if (resCY.ok) dataCY = (await resCY.json()).filter(item => /greek|ελλην/i.test((item.language || '') + ' ' + (item.tags || ''))); } catch (e) {}
+                const data = [...dataGR, ...dataCY];
 
                 curatedStations.forEach(cs => {
                     if (!cs.matchKey) return;
@@ -663,7 +669,7 @@
                 const existingKeys = curatedStations.map(s => s.matchKey || s.name.toLowerCase().slice(0, 6));
                 
                 const mapped = data
-                    .filter(item => item.url_resolved && item.url_resolved.startsWith('https://') && item.lastcheckok === 1 && (item.clickcount || 0) >= 3)
+                    .filter(item => item.url_resolved && item.lastcheckok === 1 && (item.clickcount || 0) >= 3)
                     .filter(item => {
                         const lower = item.name.trim().toLowerCase();
                         return !existingKeys.some(k => lower.includes(k));
@@ -694,7 +700,7 @@
                             name: name,
                             city: item.state || (cat === 'webradio' ? 'Web Radio' : 'Ελλάδα'),
                             category: cat,
-                            url: item.url_resolved,
+                            url: item.url_resolved.startsWith('https://') ? item.url_resolved : 'https://radio-proxy.0ur910s.workers.dev/?url=' + encodeURIComponent(item.url_resolved),
                             radiojarId: rjId,
                             logo: item.favicon && item.favicon.startsWith('https://') 
                                   ? item.favicon 
