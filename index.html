@@ -745,14 +745,14 @@
                 const reader = res.body.getReader();
                 let buf = new Uint8Array(0);
                 let title = '';
-                while (buf.length < 262144) {
+                while (buf.length < 1048576) {
                     const { done, value } = await reader.read();
                     if (done) break;
                     const merged = new Uint8Array(buf.length + value.length);
                     merged.set(buf); merged.set(value, buf.length); buf = merged;
                     const text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-                    const m = text.match(/StreamTitle='([^']+)'/);
-                    if (m) { title = m[1].trim(); break; }
+                    const m = [...text.matchAll(/StreamTitle='([^']*)'/g)].map(x=>x[1].trim()).filter(Boolean).pop();
+                    if (m) { title = m; break; }
                 }
                 clearTimeout(timer);
                 try { await reader.cancel(); } catch (e) {}
