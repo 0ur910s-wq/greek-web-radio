@@ -91,7 +91,7 @@
                 <input 
                     type="text" 
                     id="searchInput" 
-                    placeholder="Αναζήτηση σταθμού (π.χ. ΣΚΑΪ, Δρόμος, Offradio)..." 
+                    placeholder="Αναζήτηση ή αριθμός σταθμού (π.χ. 12)..." 
                     class="w-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-sm rounded-xl pl-10 pr-4 py-2 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 >
             </div>
@@ -1038,8 +1038,8 @@
         // --- ΕΞΥΠΝΗ ΤΑΞΙΝΟΜΗΣΗ & ΑΠΕΙΚΟΝΙΣΗ ΣΤΑΘΜΩΝ ---
         function getSortedFilteredStations() {
             const filtered = allStations.filter(station => {
-                const matchesSearch = (station.name + ' ' + (station.matchKey || '')).toLowerCase().includes(searchQuery.toLowerCase()) || 
-                                      station.city.toLowerCase().includes(searchQuery.toLowerCase());
+                const qTrim = searchQuery.trim();
+                const matchesSearch = (/^\d+$/.test(qTrim) ? allStations.indexOf(station) + 1 === parseInt(qTrim, 10) : ((station.name + ' ' + (station.matchKey || '')).toLowerCase().includes(searchQuery.toLowerCase()) || station.city.toLowerCase().includes(searchQuery.toLowerCase())));
                 
                 if (!matchesSearch) return false;
                 if (activeCategory === 'all') return true;
@@ -1112,7 +1112,7 @@
 
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5">
-                                <h3 class="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${safeName}</h3>
+                                <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-700 text-white">${allStations.indexOf(station)+1}</span><h3 class="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${safeName}</h3>
                                 ${isLast ? '<span class="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25">Τελευταίος</span>' : ''}
                             </div>
                             <div class="flex items-center gap-2 mt-1">
@@ -1355,6 +1355,11 @@
         searchInput.addEventListener('input', (e) => {
             searchQuery = e.target.value;
             renderStations();
+        });
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            const n = parseInt(e.target.value.trim(), 10);
+            if (n >= 1 && n <= allStations.length) selectStation(allStations[n-1].id);
         });
 
         // --- ΠΡΟΣΘΗΚΗ CUSTOM URL ---
