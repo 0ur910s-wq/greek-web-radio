@@ -741,13 +741,13 @@
                 return;
             }
 
-            if (cleanText !== currentSongTitle) { resetLyrics(); }
+            if (cleanText !== currentSongTitle) { resetLyrics(); songDetectedAt = Date.now(); }
             currentSongTitle = cleanText;
             miniSongLabel.textContent = cleanText;
             expSongTitle.textContent = cleanText;
             
             // Ενημέρωση των links αναζήτησης για YouTube & Spotify (ώστε να ανοίγουν πάντα στο κινητό)
-            const cleanedQuery = cleanText.replace(/\s*-\s*/g, ' ').replace(/\s+/g, ' ').trim();
+            const cleanedQuery = cleanText.replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\b(feat\.?|ft\.?|official|audio|video|live|remix)\b/gi, ' ').replace(/\s*-\s*/g, ' ').replace(/\s+/g, ' ').trim();
             const encodedQuery = encodeURIComponent(cleanedQuery);
             const ytUrl = `https://www.youtube.com/results?search_query=${encodedQuery}`;
             const spUrl = `https://open.spotify.com/search/${encodedQuery}`;
@@ -778,14 +778,43 @@
 
         // --- ΣΤΙΧΟΙ ΤΡΑΓΟΥΔΙΟΥ (LRCLIB) ---
         let lyricsOpen = false;
-        let lyricsForTrack = '';
+        let songDetectedAt = Date.now();
+        let syncedLines = [];
+        let syncOffset = 0;
+        let syncTimer = null;
+        let lyricsForTrack = ''; syncedLines = []; if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
         function resetLyrics() {
-            lyricsForTrack = '';
+            lyricsForTrack = ''; syncedLines = []; if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
             const panel = document.getElementById('lyricsPanel');
             const text = document.getElementById('lyricsText');
             if (panel) panel.classList.add('hidden');
             if (text) text.textContent = '';
             lyricsOpen = false;
+        }
+        function startSyncedLyrics(lrc) {
+            const text = document.getElementById('lyricsText');
+            syncedLines = lrc.split('\n').map(line => {
+                const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
+                return m ? { t: (+m[1]) * 60 + (+m[2]), words: m[3] } : null;
+            }).filter(x => x && x.words);
+            if (!syncedLines.length) { text.textContent = 'Δεν βρέθηκαν στίχοι για αυτό το τραγούδι.'; return; }
+            syncOffset = 0;
+            text.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><button onclick="syncOffset-=5" style="padding:4px 10px;border-radius:8px;background:#0e7490;color:#fff">−5″</button><span style="font-size:12px;opacity:.8">Συγχρονισμός στίχου</span><button onclick="syncOffset+=5" style="padding:4px 10px;border-radius:8px;background:#0e7490;color:#fff">+5″</button></div>' +
+                syncedLines.map((l, i) => '<div id="lrc' + i + '" style="opacity:.45;padding:2px 0">' + l.words.replace(/</g, '&lt;') + '</div>').join('');
+            const tickSync = () => {
+                const elapsed = (Date.now() - songDetectedAt) / 1000 + syncOffset;
+                let cur = -1;
+                syncedLines.forEach((l, i) => { if (elapsed >= l.t) cur = i; });
+                syncedLines.forEach((l, i) => {
+                    const el = document.getElementById('lrc' + i);
+                    if (el) { el.style.opacity = i === cur ? '1' : '.45'; el.style.fontWeight = i === cur ? '700' : '400'; }
+                });
+                const curEl = document.getElementById('lrc' + cur);
+                if (curEl) curEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            };
+            tickSync();
+            if (syncTimer) clearInterval(syncTimer);
+            syncTimer = setInterval(tickSync, 1000);
         }
         async function toggleLyrics() {
             const panel = document.getElementById('lyricsPanel');
@@ -800,25 +829,26 @@
             const artist = parts.length > 1 ? parts[0].trim() : '';
             const title = (parts.length > 1 ? parts.slice(1).join(' - ') : track).replace(/\(.*?\)|\[.*?\]/g, '').trim();
             try {
-                let lyrics = '';
+                let lyrics = ''; let synced = '';
                 const searchUrl = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(title) + (artist ? '&artist_name=' + encodeURIComponent(artist) : '');
                 let res = await fetch(searchUrl, { headers: { 'Lrclib-Client': 'greek-web-radio' } });
                 if (res.ok) {
                     const results = await res.json();
-                    const hit = (results || []).find(r => r.plainLyrics);
-                    if (hit) lyrics = hit.plainLyrics;
+                    const hit = (results || []).find(r => r.syncedLyrics) || (results || []).find(r => r.plainLyrics);
+                    if (hit) { lyrics = hit.plainLyrics || ''; synced = hit.syncedLyrics || ''; }
                 }
                 if (!lyrics) {
                     res = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent((artist + ' ' + title).trim()), { headers: { 'Lrclib-Client': 'greek-web-radio' } });
                     if (res.ok) {
                         const results = await res.json();
-                        const hit = (results || []).find(r => r.plainLyrics);
-                        if (hit) lyrics = hit.plainLyrics;
+                        const hit = (results || []).find(r => r.syncedLyrics) || (results || []).find(r => r.plainLyrics);
+                        if (hit) { lyrics = hit.plainLyrics || ''; synced = hit.syncedLyrics || ''; }
                     }
                 }
                 if (track !== currentSongTitle) return;
                 lyricsForTrack = track;
-                text.textContent = lyrics || 'Δεν βρέθηκαν στίχοι για αυτό το τραγούδι.';
+                if (synced) { startSyncedLyrics(synced); }
+                else text.textContent = lyrics || 'Δεν βρέθηκαν στίχοι για αυτό το τραγούδι.';
             } catch (e) {
                 if (track === currentSongTitle) text.textContent = 'Δεν βρέθηκαν στίχοι για αυτό το τραγούδι.';
             }
