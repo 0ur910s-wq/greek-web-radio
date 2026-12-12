@@ -439,6 +439,7 @@
             { id: 'ert-deftero', name: 'ΕΡΤ Δεύτερο Πρόγραμμα', city: 'Ελλάδα', category: 'entechna', url: 'https://radiostreaming.ert.gr/ert-deftero', logo: 'https://placehold.co/120x120/1e293b/60a5fa?text=ERT' },
             { id: 'ert-proto', name: 'ΕΡΤ Πρώτο Πρόγραμμα', city: 'Ελλάδα', category: 'news', url: 'https://radiostreaming.ert.gr/ert-proto', logo: 'https://placehold.co/120x120/1e293b/60a5fa?text=ERT' },
             { id: 'erasport', name: 'ΕΡΑσπορ', city: 'Ελλάδα', category: 'sports', url: 'https://radiostreaming.ert.gr/ert-erasport', logo: 'https://placehold.co/120x120/1e293b/22c55e?text=SPORT' },
+            { id: 'iraklio-web', name: 'Iraklio Web Radio', city: 'Ηράκλειο • Web', category: 'webradio', external: true, url: 'https://www.twitch.tv/niokwebradio', logo: 'https://placehold.co/120x120/1e293b/9146ff?text=IRAKLIO' },
             { id: 'radio-epirus-945', name: 'Ήπειρος 94.5', city: 'Ιωάννινα', category: 'greek', url: 'https://rdst.win:59450/stream', logo: 'https://placehold.co/120x120/1e293b/60a5fa?text=94.5' },
             { id: 'era-sport', name: 'ΕΡΑ Σπορ', city: 'Ελλάδα', category: 'news', url: 'https://radiostreaming.ert.gr/ert-erasport', logo: 'https://www.ertecho.gr/wp-content/uploads/2022/06/cropped-ertecho-favicon-192x192.png' },
             { id: 'ellinikos-932', name: 'Ελληνικός 93.2', city: 'Αθήνα', category: 'greek', url: 'https://orange.live24.gr/orange9320', logo: 'https://live24.gr/resrc/styles/custom-popups/ellinikos/logo.jpg' },
@@ -1080,6 +1081,7 @@
         function selectStation(id) {
             const station = allStations.find(s => s.id === id);
             if (!station) return;
+            if (station.external) { window.open(station.url, '_blank', 'noopener'); return; }
 
             if (currentStation && currentStation.id === station.id && audio.src) {
                 togglePlay();
