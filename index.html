@@ -147,6 +147,9 @@
         <div class="flex items-center justify-between mb-4">
             <h2 id="sectionTitle" class="text-lg font-semibold text-slate-800 dark:text-slate-200">Δημοφιλείς Σταθμοί</h2>
             <span id="stationCount" class="text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800">Φόρτωση...</span>
+            <button data-cat="cyprus" class="cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 shrink-0 transition-all">
+                🇨🇾 Κύπρος
+            </button>
         </div>
 
         <!-- Stations Grid -->
@@ -648,7 +651,7 @@
                 const dataGR = await resGR.json();
                 let dataCY = [];
                 try { if (resCY.ok) dataCY = (await resCY.json()).filter(item => /greek|ελλην/i.test((item.language || '') + ' ' + (item.tags || ''))); } catch (e) {}
-                const data = [...dataGR, ...dataCY];
+                dataCY.forEach(item => item._cyprus = true); const data = [...dataGR, ...dataCY];
 
                 curatedStations.forEach(cs => {
                     if (!cs.matchKey) return;
@@ -679,8 +682,8 @@
                         const tags = (item.tags || '').toLowerCase();
                         const hasFrequency = /\b(8[7-9]|9\d|10[0-8])(\.\d)?\b/.test(name);
                         
-                        let cat = 'pop';
-                        if (tags.includes('greek') || tags.includes('laika') || tags.includes('ellinika') || tags.includes('entehno')) {
+                        let cat = item._cyprus ? 'cyprus' : 'pop';
+                        if (item._cyprus) { cat = 'cyprus'; } else if (tags.includes('greek') || tags.includes('laika') || tags.includes('ellinika') || tags.includes('entehno')) {
                             cat = 'greek';
                         } else if (tags.includes('news') || tags.includes('talk') || tags.includes('sport')) {
                             cat = 'news';
@@ -698,7 +701,7 @@
                         return {
                             id: 'api_' + item.stationuuid,
                             name: name,
-                            city: item.state || (cat === 'webradio' ? 'Web Radio' : 'Ελλάδα'),
+                            city: item._cyprus ? 'Κύπρος' : (item.state || (cat === 'webradio' ? 'Web Radio' : 'Ελλάδα')),
                             category: cat,
                             url: item.url_resolved.startsWith('https://') ? item.url_resolved : 'https://radio-proxy.0ur910s.workers.dev/?url=' + encodeURIComponent(item.url_resolved),
                             radiojarId: rjId,
@@ -1094,7 +1097,7 @@
                     pop: 'Pop / Rock',
                     news: 'Ενημέρωση',
                     chill: 'Chill / Lounge',
-                    webradio: 'Web Radio'
+                    webradio: 'Web Radio', cyprus: 'Κύπρος', entechna: 'Έντεχνα', sports: 'Αθλητικά'
                 };
 
                 return `
