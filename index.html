@@ -989,7 +989,7 @@
                 reconnectAttempts = 0;
                 clearTimeout(reconnectTimeout);
                 if (currentStation) {
-                    setMetaText(`${currentStation.city} • Ζωντανή Μετάδοση`);
+                    setMetaText(`#${allStations.indexOf(currentStation)+1} • ${currentStation.city} • Ζωντανή Μετάδοση`);
                 }
             });
             window.addEventListener('online', () => {
@@ -1206,7 +1206,7 @@
                     reconnectAttempts = 0;
                     updatePlayerUI();
                     if (stationObj) {
-                        setMetaText(`${stationObj.city} • Ζωντανή Μετάδοση`);
+                        setMetaText(`#${allStations.indexOf(stationObj)+1} • ${stationObj.city} • Ζωντανή Μετάδοση`);
                         if (!isReconnect) startMetadataPolling(stationObj);
                     }
                 }).catch(error => {
@@ -1251,7 +1251,7 @@
                 setMetaText('Επανασύνδεση...');
                 audio.play().then(() => {
                     isPlaying = true;
-                    setMetaText(`${currentStation.city} • Ζωντανή Μετάδοση`);
+                    setMetaText(`#${allStations.indexOf(currentStation)+1} • ${currentStation.city} • Ζωντανή Μετάδοση`);
                     startMetadataPolling(currentStation);
                 }).catch(() => {
                     playStreamUrl(currentStation.url, false, currentStation);
