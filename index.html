@@ -807,6 +807,7 @@
         }
 
         async function fetchStationMetadata(station) {
+            if (!station.url) return;
             try {
                 const rjId = station.radiojarId || (station.url.includes('stream.radiojar.com/') ? station.url.split('stream.radiojar.com/')[1].split('/')[0].split('?')[0] : null);
                 if (rjId) {
@@ -1070,7 +1071,7 @@
             const seenIds = new Set();
             const seenUrls = new Set();
             return stations.filter(station => {
-                if (!station || !/^[a-zA-Z0-9_-]+$/.test(String(station.id || '')) || !station.name || !station.url) return false;
+                if (!station || !/^[a-zA-Z0-9_-]+$/.test(String(station.id || '')) || !station.name || (!station.url && !station.kick)) return false;
                 const nameKey = normalizeStationName(station.name);
                 const urlKey = normalizeStreamUrl(station.url);
                 if (!nameKey || seenIds.has(station.id) || seenNames.has(nameKey) || (urlKey && seenUrls.has(urlKey))) return false;
