@@ -1213,13 +1213,43 @@
             updateExpandedFavIcon();
             renderStations();
             if (station.kick) {
-                fetch('https://kick.com/api/v2/channels/' + station.kick)
-                    .then(r => r.json())
-                    .then(d => { if (d && d.playback_url && d.livestream && d.livestream.is_live) playStreamUrl(d.playback_url, false, station); else handlePlaybackFailure(station); })
-                    .catch(() => handlePlaybackFailure(station));
+                playKickStation(station);
             } else {
                 playStreamUrl(station.url, false, station);
             }
+        }
+
+        // Kick/IVS: το master manifest δεν έχει CORS, οπότε περνάει από το
+        // radio-proxy. Από αυτό παίρνουμε το audio-only variant (τα variant
+        // playlists και τα segments έχουν CORS και παίζουν απευθείας).
+        function playKickStation(station) {
+            setMetaText(`${station.city} • Σύνδεση με stream, μπορεί να πάρει λίγα δευτερόλεπτα...`);
+            fetch('https://kick.com/api/v2/channels/' + station.kick)
+                .then(r => r.json())
+                .then(d => {
+                    if (!d || !d.playback_url || !d.livestream || !d.livestream.is_live) { handlePlaybackFailure(station); return null; }
+                    return fetch('https://radio-proxy.0ur910s.workers.dev/?url=' + encodeURIComponent(d.playback_url))
+                        .then(r => { if (!r.ok) throw new Error('proxy ' + r.status); return r.text(); })
+                        .then(master => {
+                            if (!currentStation || currentStation.id !== station.id) return;
+                            playStreamUrl(pickAudioVariant(master) || d.playback_url, false, station);
+                        });
+                })
+                .catch(() => { if (currentStation && currentStation.id === station.id) handlePlaybackFailure(station); });
+        }
+
+        function pickAudioVariant(master) {
+            const lines = String(master || '').split(/\r?\n/);
+            let best = null, bestBandwidth = Infinity;
+            for (let i = 0; i < lines.length; i++) {
+                if (!lines[i].startsWith('#EXT-X-STREAM-INF')) continue;
+                const url = (lines[i + 1] || '').trim();
+                if (!/^https?:\/\//.test(url)) continue;
+                if (lines[i].includes('audio_only')) return url;
+                const bw = parseInt((lines[i].match(/BANDWIDTH=(\d+)/) || [])[1] || '0', 10);
+                if (bw && bw < bestBandwidth) { bestBandwidth = bw; best = url; }
+            }
+            return best;
         }
 
         function playStreamUrl(streamUrl, isReconnect = false, stationObj = currentStation) {
@@ -1228,7 +1258,7 @@
                 hlsInstance = null;
             }
 
-            const isHls = streamUrl.toLowerCase().includes('.m3u8');
+            const isHls = streamUrl.toLowerCase().includes('.m3u8') || streamUrl.includes('live-video.net');
 
             if (isHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
                 hlsInstance = new Hls({ enableWorker: true });
@@ -1308,7 +1338,8 @@
                     setMetaText(`#${allStations.indexOf(currentStation)+1} • ${currentStation.city} • Ζωντανή Μετάδοση`);
                     startMetadataPolling(currentStation);
                 }).catch(() => {
-                    playStreamUrl(currentStation.url, false, currentStation);
+                    if (currentStation.kick) playKickStation(currentStation);
+                    else playStreamUrl(currentStation.url, false, currentStation);
                 });
             }
             updatePlayerUI();
