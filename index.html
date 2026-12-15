@@ -446,7 +446,7 @@
             { id: 'ert-deftero', name: 'ΕΡΤ Δεύτερο Πρόγραμμα', city: 'Ελλάδα', category: 'entechna', url: 'https://radiostreaming.ert.gr/ert-deftero', logo: 'https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png' },
             { id: 'ert-proto', name: 'ΕΡΤ Πρώτο Πρόγραμμα', city: 'Ελλάδα', category: 'news', url: 'https://radiostreaming.ert.gr/ert-proto', logo: 'https://resources.live24.gr/resources/images/stations/d2ce0820-9d07-48a2-80d8-4e15c0448d96.png' },
             { id: 'erasport', name: 'ΕΡΑσπορ', city: 'Ελλάδα', category: 'sports', url: 'https://radiostreaming.ert.gr/ert-erasport', logo: 'https://placehold.co/120x120/1e293b/22c55e?text=SPORT' },
-            { id: 'iraklio-web', name: 'Iraklio Web Radio', city: 'Ηράκλειο • Web', category: 'webradio', external: true, url: 'https://www.twitch.tv/niokwebradio', logo: 'https://placehold.co/120x120/1e293b/9146ff?text=IRAKLIO' },
+            { id: 'iraklio-web', name: 'Iraklio Web Radio', city: 'Ηράκλειο • Web', category: 'webradio', kick: 'irakliowebradio2', url: '', logo: 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiI-fAWfquLgYBWLemy_74Ve01z4UCs76GyX0hLl9USYGUuNoFc88Dymt2_427MorINmRePE6D0uj9TO4vsS1kyID8L9togIAlG0GXIcZJE4M-LxTAKIPLdAEnI5hSfmBJeutuUPXxgsZlx5E-kbCdXn8Cl4KQ513sFS-fCMVytzynlUyiBx8Tgwpoy1ZA/s280/IWE.jpg' },
             { id: 'athens-deejay-95-2', name: 'Athens Deejay 95.2', city: 'Αθήνα', category: 'pop', url: 'https://stream.rcs.revma.com/f663xvvehkcwv', logo: 'https://www.atticaradios.gr/Content/ImagesDatabase/p/crop/both/9d/9d212880d56d43a7bc49cb7e531ecb4c.svg?quality=85&404=default&v=4' },
             { id: 'metropolis-95-5', name: 'Metropolis 95.5', city: 'Θεσσαλονίκη', category: 'greek', url: 'https://metromedia.live24.gr/metropolis955thess', logo: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSL3cVLer58T0o11zZhXTkY-yGTDuV29d6m4pajxnwbmw&s=10' },
             { id: 'zoo-90-8', name: 'Zoo 90.8', city: 'Θεσσαλονίκη', category: 'pop', url: 'https://netradio.live24.gr/zoo908thess', logo: 'https://streamee.com/wp-content/uploads/2024/06/NITRO_986_v2-01-1.png' },
@@ -1211,7 +1211,14 @@
 
             updateExpandedFavIcon();
             renderStations();
-            playStreamUrl(station.url, false, station);
+            if (station.kick) {
+                fetch('https://kick.com/api/v2/channels/' + station.kick)
+                    .then(r => r.json())
+                    .then(d => { if (d && d.playback_url && d.livestream && d.livestream.is_live) playStreamUrl(d.playback_url, false, station); else handlePlaybackFailure(station); })
+                    .catch(() => handlePlaybackFailure(station));
+            } else {
+                playStreamUrl(station.url, false, station);
+            }
         }
 
         function playStreamUrl(streamUrl, isReconnect = false, stationObj = currentStation) {
